@@ -31,7 +31,7 @@
             @endforeach
             <div class="relative flex h-full flex-col items-center justify-center gap-3 px-5 text-center font-maru font-medium text-white text-shadow-md/60 md:gap-8">
                 <h1 class="text-[28px] leading-[1.4] md:text-[40px] xl:text-[64px]">
-                    “誰が作ったか”まで、<br class="md:hidden">おいしい理由になる。
+                    “誰が作ったか”まで、<br class="2xl:hidden">おいしい理由になる。
                 </h1>
                 <p class="text-base leading-normal md:text-2xl xl:text-[40px]">
                     ―野菜のことを誰より知る人から、<br class="md:hidden">まっすぐあなたへ。
