@@ -18,6 +18,7 @@
 #
 # 永続化するもの：
 #   - mysql-data（名前付きボリューム）：DB
+#     （MySQL は docker/prod/mysql-small.cnf で省メモリにしている。メモリ 1GB のサーバー向けで、デモの規模で足りる値）
 #   - caddy-data（名前付きボリューム）：Let's Encrypt の証明書。消すと取り直しになり、回数制限に当たることがある
 #   - STORAGE_PUBLIC_DIR（ホストのディレクトリ）：storage/app/public（商品画像・管理画面でアップロードした画像）。app と caddy が同じものを見る
 #     名前付きボリュームではなくホストのディレクトリにした理由：
@@ -103,6 +104,8 @@ services:
       - mysql-data:/var/lib/mysql
       # 文字コード（utf8mb4）とタイムゾーン（Asia/Tokyo）。開発と同じ設定
       - ./docker/mysql/my.cnf:/etc/mysql/conf.d/my.cnf:ro
+      # メモリ 1GB のサーバー向けの省メモリ設定（performance_schema・バッファ・接続数など）。名前を zz- にして、my.cnf のあとに読み込ませる
+      - ./docker/prod/mysql-small.cnf:/etc/mysql/conf.d/zz-small.cnf:ro
     healthcheck:
       # TCP（127.0.0.1）で応答すれば起動済み（初期化中の一時的なサーバーは TCP を待ち受けない）。認証の失敗でも「起動している」とみなされる
       test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 --silent"]

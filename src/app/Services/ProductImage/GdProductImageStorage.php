@@ -27,8 +27,12 @@ class GdProductImageStorage implements ProductImageStorageInterface
     /** webp・jpeg の品質 */
     public const int QUALITY = 80;
 
-    /** 読み込む画像の画素数の上限（GD は画素数×4バイト程度のメモリを使うため。8000×8000 まで） */
-    public const int MAX_PIXELS = 64_000_000;
+    /**
+     * 読み込む画像の画素数の上限（GD は画素数×4バイト程度のメモリを使うため。5000×5000 まで）
+     *
+     * メモリ 1GB のサーバーでも、同時のアップロードに耐えるため（8000×8000 だと 1 回で 260MB を超える見込みだった）。
+     */
+    public const int MAX_PIXELS = 25_000_000;
 
     /** 画像を読み込めなかったときの案内 */
     public const string UNREADABLE_MESSAGE = '画像を読み込めませんでした。別の画像を選んでください';
