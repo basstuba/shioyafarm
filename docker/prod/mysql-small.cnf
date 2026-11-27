@@ -1,0 +1,22 @@
+# メモリ 1GB のサーバー（GCP e2-micro）で公開デモを動かすための MySQL の省メモリ設定。
+# 本番用の compose.prod.yaml だけが読み込む（開発用の docker/mysql/my.cnf・compose.yaml には影響しない）。
+# 既定のままだと MySQL 8.4 が約 485MiB を使うが、この設定では作り直し（scripts/demo/reset.sh）と 16 並列の負荷で最大約 163MB に収まった。
+[mysqld]
+# 性能の計測用の情報を持たない（既定では 100MB 前後のメモリを使う。デモでは使わない）
+performance_schema = OFF
+
+# InnoDB のバッファ（既定は 128MB）。デモのデータ量なら 64MB で足りる
+innodb_buffer_pool_size = 64M
+
+# InnoDB のログのバッファ（既定は 16MB）。小さなトランザクションしかないので 8MB で足りる
+innodb_log_buffer_size = 8M
+
+# 同時の接続数（既定は 151。接続ごとにメモリを使う）。デモの規模では 30 で足りる
+max_connections = 30
+
+# MyISAM のインデックスのバッファ（既定は 8MB 強）。InnoDB だけを使うので小さくする
+key_buffer_size = 8M
+
+# 一時テーブルをメモリに置く上限（既定は 16MB。接続ごとに使われうるため、明示して抑える）
+tmp_table_size = 16M
+max_heap_table_size = 16M
