@@ -4,6 +4,25 @@
 
 生産者の想いやこだわりを伝える商品ページと、高齢の生産者でも使いやすい管理画面を目標にしています。管理画面はスマートフォンでも使う想定のため、公開側・管理画面のすべてのページをスマートフォンの画面幅にも対応させています。
 
+公開しているデモはありません。手元の Docker で動かす手順は[環境構築](#環境構築)にあります。
+
+## 画面
+
+画面の会員・注文などは、デモ用のシーダー（`DemoSeeder`）で作った架空のデータです。
+
+| | PC | スマートフォン |
+|---|---|---|
+| トップ | <img src="docs/images/readme/top-pc.jpg" alt="トップページ（PC）" width="480"> | <img src="docs/images/readme/top-sp.jpg" alt="トップページ（スマートフォン）" width="180"> |
+| 商品詳細 | <img src="docs/images/readme/item-pc.jpg" alt="商品詳細ページ（PC）" width="480"> | <img src="docs/images/readme/item-sp.jpg" alt="商品詳細ページ（スマートフォン）" width="180"> |
+| 購入（支払方法の選択） | <img src="docs/images/readme/purchase-pc.png" alt="購入ページの支払方法の選択（PC）" width="480"> | <img src="docs/images/readme/purchase-sp.png" alt="購入ページの支払方法の選択（スマートフォン）" width="180"> |
+| マイページ | <img src="docs/images/readme/mypage-pc.png" alt="マイページ（PC）" width="480"> | <img src="docs/images/readme/mypage-sp.png" alt="マイページ（スマートフォン）" width="180"> |
+| 管理画面：注文一覧 | <img src="docs/images/readme/admin-orders-pc.png" alt="管理画面の注文一覧（PC）" width="480"> | <img src="docs/images/readme/admin-orders-sp.png" alt="管理画面の注文一覧（スマートフォン）" width="180"> |
+| 管理画面：商品の登録 | <img src="docs/images/readme/admin-item-form-pc.png" alt="管理画面の商品の登録（PC）" width="480"> | <img src="docs/images/readme/admin-item-form-sp.png" alt="管理画面の商品の登録（スマートフォン）" width="180"> |
+
+スマートフォンで、商品を選んでから代金引換で注文するまでの流れです。
+
+<img src="docs/images/readme/purchase-flow-sp.gif" alt="商品一覧から商品詳細、カート、購入ページで代金引換を選び、注文を確定してサンクスページが出るまでの流れ（スマートフォン）" width="260">
+
 ## 主な機能
 
 **公開側（お客様）**
@@ -76,6 +95,8 @@ docker compose exec php php artisan storage:link   # 画像は storage/ から�
 
 画像は同梱していないため、そのままでは表示されません（[画像について](#画像について)）。
 
+公開デモ用に、本番向けの構成（[`compose.prod.yaml`](compose.prod.yaml)：Caddy による HTTPS・PHP-FPM・MySQL。メールは送らずログに出し、DB と画像は毎日 [`scripts/demo/reset.sh`](scripts/demo/reset.sh) で作り直す）も用意しています。使い方は `compose.prod.yaml` の先頭のコメントにあります。
+
 ## テスト・品質管理
 
 ```bash
@@ -88,7 +109,7 @@ docker compose exec php ./vendor/bin/pint --test         # コードスタイル
 
 | 項目 | 内容 |
 |---|---|
-| PHPUnit | 2073件、カバレッジ 98.8%（80%未満で CI が失敗） |
+| PHPUnit | 2107件、カバレッジ 98.9%（80%未満で CI が失敗） |
 | Larastan | レベル5、エラー0件 |
 | E2E | 会員側14項目・管理画面11項目を、PC とスマートフォンの画面幅で実行 |
 | CI（GitHub Actions） | `main` への push ごとに Pint・Larastan・PHPUnit・`composer audit`・`npm run build`・`npm audit` を実行 |
@@ -148,7 +169,7 @@ E2E の前提と項目は [docs/e2e/](docs/e2e/) にあります。
 
 ## 画像について
 
-サイトで使用している写真・アイコンは、次のサイトのフリー素材です。配布元の規約で素材の再配布が禁止されているため、このリポジトリには含めていません（ロゴは自作のため含めています）。
+サイトで使用している写真・アイコンは、次のサイトのフリー素材です。配布元の規約で素材の再配布が禁止されているため、このリポジトリには含めていません（ロゴは自作のため含めています）。[画面](#画面)のスクリーンショットには、サイトの画面の一部として写っています。
 
 - 写真：[写真AC](https://www.photo-ac.com/)、[Pixabay](https://pixabay.com/ja/)
 - アイコン：[ICOOON MONO](https://icooon-mono.com/)、[icon-rainbow](https://icon-rainbow.com/)
