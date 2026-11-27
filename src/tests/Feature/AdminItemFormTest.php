@@ -506,6 +506,52 @@ class AdminItemFormTest extends TestCase
     }
 
     /**
+     * 画素数が上限（GdProductImageStorage::MAX_PIXELS。5000×5000）ちょうどの画像は登録でき、上限を1画素でも超える画像は画像の欄のエラーになる（登録されず、ファイルも残らない）
+     */
+    #[Test]
+    public function 画素数の上限ちょうどは登録でき超えると画像の欄のエラーになる(): void
+    {
+        $this->loginAsAdmin();
+        $edge = (int) sqrt(GdProductImageStorage::MAX_PIXELS);
+        $this->assertSame(GdProductImageStorage::MAX_PIXELS, $edge * $edge);
+
+        // 上限を超える画像は、読み込む前に画像の大きさ（ヘッダー）だけで断る。テストでは大きな画像を実際には作らず、ヘッダーだけの png にする
+        $this->store(['name' => '超過', 'image' => $this->pngHeaderOnly($edge + 1, $edge)])
+            ->assertSessionHasErrors(['image' => GdProductImageStorage::TOO_LARGE_MESSAGE]);
+        $this->store(['name' => '縦に超過', 'image' => $this->pngHeaderOnly($edge, $edge + 1)])
+            ->assertSessionHasErrors(['image' => GdProductImageStorage::TOO_LARGE_MESSAGE]);
+        $this->assertDatabaseCount('items', 0);
+        $this->assertSame([], $this->storedImages());
+
+        // 上限ちょうど（5000×5000）の単色の png は、縮小して登録できる
+        $image = imagecreatetruecolor($edge, $edge);
+        $this->assertInstanceOf(\GdImage::class, $image);
+        $file = tempnam(sys_get_temp_dir(), 'img');
+        $this->assertNotFalse($file);
+        imagepng($image, $file);
+        unset($image);
+
+        $this->store(['name' => '上限ちょうど', 'image' => new UploadedFile($file, 'edge.png', 'image/png', null, true)])->assertSessionHasNoErrors();
+
+        $this->assertDatabaseCount('items', 1);
+        $saved = getimagesizefromstring(Storage::disk('public')->get(Item::where('name', '上限ちょうど')->sole()->img_url));
+        $this->assertIsArray($saved);
+        $this->assertSame([GdProductImageStorage::MAX_EDGE, GdProductImageStorage::MAX_EDGE], [$saved[0], $saved[1]]);
+        @unlink($file);
+    }
+
+    /**
+     * 画像の大きさ（幅・高さ）だけを持つ png のアップロードを作る（中身は読み込めない。大きさの確認のテスト用）
+     */
+    private function pngHeaderOnly(int $width, int $height): UploadedFile
+    {
+        $ihdr = pack('NN', $width, $height)."\x08\x02\x00\x00\x00";
+        $chunk = pack('N', strlen($ihdr)).'IHDR'.$ihdr.pack('N', crc32('IHDR'.$ihdr));
+
+        return UploadedFile::fake()->createWithContent('large.png', "\x89PNG\r\n\x1a\n".$chunk);
+    }
+
+    /**
      * PHPのアップロードの上限を超えて受け取れなかった画像も、画像の欄のエラーにする（登録されない）
      */
     #[Test]
