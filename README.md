@@ -147,6 +147,8 @@ E2E の前提と項目は [docs/e2e/](docs/e2e/) にあります。
 
 節目の確認には、外部のスキル集 [Everything Claude Code](https://github.com/affaan-m/everything-claude-code) の `laravel-verification` も使いました（このリポジトリには含めていません）。
 
+この体制（`/add-feature`・エージェント・hook・`verify.sh`・CI など）は、次のプロジェクトでも使えるよう、設定を書き換えて配置できるキット [claude-kit](https://github.com/basstuba/claude-kit) にまとめています。
+
 体制を作った経緯、うまくいったこと・いかなかったことは、[振り返り](docs/retrospective.md)にまとめています。
 
 ## 設計書
