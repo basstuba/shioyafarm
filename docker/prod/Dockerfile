@@ -105,11 +105,20 @@ COPY --from=assets /var/www/public /var/www/public
 # 渡さないと空のままなので、render の中の確認でビルドが止まる
 FROM scratch AS demo-assets
 
+# ---- Caddy のバイナリ（Render 用。ファイルケーパビリティを外したもの） ----
+# 公式イメージの caddy には、1024 未満のポートで待ち受けるためのファイルケーパビリティ（cap_net_bind_service=+ep、
+# xattr security.capability）が付いている。これが付いたまま COPY --from で持ってくると、Render のコンテナには
+# NET_BIND_SERVICE が無いため、exec が EPERM（Operation not permitted、終了コード126）になって起動できない。
+# Render では PORT=10000（1024 以上）で待ち受けるので、このケーパビリティは不要。
+# cat で別のファイルに書き出すと xattr は引き継がれない（パッケージを足さず、COPY 済みの層が重複して残ることもない）
+FROM caddy:2.10-alpine AS caddy-nocap
+RUN cat /usr/bin/caddy > /caddy && chmod 755 /caddy
+
 # ---- Render 用の1コンテナ（PHP-FPM + Caddy。HTTPS は Render が終端する） ----
 FROM app AS render
 USER root
-# Caddy のバイナリは公式イメージから（静的リンクの単一バイナリ。caddy ステージと同じタグ）
-COPY --from=caddy:2.10-alpine /usr/bin/caddy /usr/local/bin/caddy
+# Caddy のバイナリ（静的リンクの単一バイナリ。caddy ステージと同じタグ。ケーパビリティは上のステージで外してある）
+COPY --from=caddy-nocap /caddy /usr/local/bin/caddy
 COPY docker/prod/Caddyfile.render /etc/caddy/Caddyfile
 COPY docker/prod/php-fpm.render.conf /usr/local/etc/php-fpm.d/zzz-render.conf
 COPY docker/prod/render-entrypoint.sh /usr/local/bin/render-entrypoint
