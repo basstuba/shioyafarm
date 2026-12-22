@@ -9,13 +9,17 @@
 	persist_config off
 
 	servers {
-		# プロキシの信頼（Caddy 側）：このコンテナには Render のプロキシからしかつながらないため、つなぐ相手をすべて信頼する。
-		# 信頼しないと、Caddy が X-Forwarded-For・X-Forwarded-Proto を自分の見た値（Render のプロキシの IP・http）で上書きしてしまい、
-		# PHP は利用者の本当の IP も https であることも知れなくなる（回数制限が全利用者で1つに数えられる）。
-		# 信頼すると、Caddy は X-Forwarded-For の末尾に、つないできた相手（Render のプロキシ）の IP を足して PHP に渡す。
-		# 「どこまでが本当の利用者か」を決めるのは PHP 側（Laravel の config/trustedproxy.php。環境変数 TRUSTED_PROXIES=*）。
-		# Render のプロキシの IP の範囲が分からないので、範囲は絞らず、つなぐ相手すべてにしている
-		trusted_proxies static 0.0.0.0/0 ::/0
+		# プロキシの信頼（Caddy 側）：Render の中継は、このコンテナへ localhost（::1）からつないでくる（Caddy のアクセスログの remote_ip で確認済み）。
+		# つないできた相手が信頼する相手でないと、Caddy は X-Forwarded-For・X-Forwarded-Proto を自分の見た値（::1・http）で上書きしてしまい、
+		# PHP は利用者の IP も https であることも知れなくなる。信頼すると、Caddy は X-Forwarded-For の末尾に、つないできた相手（::1）を足して PHP に渡す。
+		# そのため、信頼するのは「つないでくる localhost」だけにする（0.0.0.0/0 のように広げない）。
+		# PHP の REMOTE_ADDR は、この設定に関わらず、つないできた相手（::1・127.0.0.1）になる（X-Forwarded-For の値にはならない）。
+		# 「どこまでが本当の利用者か」を決めるのは PHP 側（Laravel の config/trustedproxy.php。環境変数 TRUSTED_PROXIES。値は render.env.example を見る）。
+		#
+		# trusted_proxies_strict：Caddy のアクセスログの client_ip を、X-Forwarded-For の左端（利用者が自由に書ける値）ではなく、右から見て最初の信頼しない値にする。
+		# ログの client_ip を利用者の IP としては使わない（Render ではこの設定でも Render 内部の IP になる）。X-Forwarded-For は、ログの request.headers で見る
+		trusted_proxies static 127.0.0.1/32 ::1/128
+		trusted_proxies_strict
 	}
 }
 

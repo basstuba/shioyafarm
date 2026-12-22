@@ -40,7 +40,7 @@ docker compose exec node npm run build                  # 本番用にCSS/JSを�
 
 サービス：アプリは http://localhost、phpMyAdmin は :8080、Mailpit は :8025。
 
-公開デモ用の本番構成は `compose.prod.yaml`（Caddy・PHP-FPM・MySQL。イメージは `docker/prod/Dockerfile`）。値は `docker/prod/app.env`（gitignore 対象。見本は `docker/prod/app.env.example`）に書き、compose には `--env-file` で渡す。デモの DB と画像は、サーバーの cron から `scripts/demo/reset.sh` で毎日作り直す（`DemoSeeder` を含む）。デモの案内は `DEMO_NOTICE`、プロキシの信頼は `TRUSTED_PROXIES`（Caddy に直接つなぐ今の構成では空）。Render の無料 Web サービス用には、PHP-FPM と Caddy（HTTP だけ）を1コンテナにした `docker/prod/Dockerfile` の target `render`（`--build-context demo-assets=<画像の保管場所>` が必須。設定の見本は `docker/prod/render.env.example`、起動スクリプトは `docker/prod/render-entrypoint.sh`。`DEMO_RESET_ON_BOOT=true` かつ `DEMO_RESET_ALLOWED=true` かつ `APP_ENV=production` のときだけ、起動のたびに DB を作り直す。`TRUSTED_PROXIES=*`）がある。サーバーの構築手順はリポジトリに入れていない。
+公開デモ用の本番構成は `compose.prod.yaml`（Caddy・PHP-FPM・MySQL。イメージは `docker/prod/Dockerfile`）。値は `docker/prod/app.env`（gitignore 対象。見本は `docker/prod/app.env.example`）に書き、compose には `--env-file` で渡す。デモの DB と画像は、サーバーの cron から `scripts/demo/reset.sh` で毎日作り直す（`DemoSeeder` を含む）。デモの案内は `DEMO_NOTICE`、プロキシの信頼は `TRUSTED_PROXIES`（Caddy に直接つなぐ今の構成では空）。Render の無料 Web サービス用には、PHP-FPM と Caddy（HTTP だけ）を1コンテナにした `docker/prod/Dockerfile` の target `render`（`--build-context demo-assets=<画像の保管場所>` が必須。設定の見本は `docker/prod/render.env.example`、起動スクリプトは `docker/prod/render-entrypoint.sh`。`DEMO_RESET_ON_BOOT=true` かつ `DEMO_RESET_ALLOWED=true` かつ `APP_ENV=production` のときだけ、起動のたびに DB を作り直す。`TRUSTED_PROXIES` は `127.0.0.1,::1,10.0.0.0/8` と Cloudflare の公開 IP の範囲。値と理由は `render.env.example`）がある。サーバーの構築手順はリポジトリに入れていない。
 
 ## アーキテクチャ
 
