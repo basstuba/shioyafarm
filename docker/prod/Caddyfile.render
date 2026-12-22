@@ -1,0 +1,79 @@
+# Render 用の Caddy の設定（公開デモ。1コンテナの中で PHP-FPM と一緒に動く。docker/prod/Dockerfile の target render）。
+# HTTPS は Render が終端し、このコンテナには HTTP で来る。そのため Caddy は HTTP だけを環境変数 PORT（Render の既定は 10000）で待ち受ける。
+# 自前のサーバー向けの docker/prod/Caddyfile（自動 HTTPS・Let's Encrypt）とは別のファイル。
+{
+	# 証明書は扱わない（HTTPS の終端は Render）
+	auto_https off
+	# 管理用のエンドポイントは開かない。設定の自動保存（~/.config/caddy）も使わない
+	admin off
+	persist_config off
+
+	servers {
+		# プロキシの信頼（Caddy 側）：Render の中継は、このコンテナへ localhost（::1）からつないでくる（Caddy のアクセスログの remote_ip で確認済み）。
+		# つないできた相手が信頼する相手でないと、Caddy は X-Forwarded-For・X-Forwarded-Proto を自分の見た値（::1・http）で上書きしてしまい、
+		# PHP は利用者の IP も https であることも知れなくなる。信頼すると、Caddy は X-Forwarded-For の末尾に、つないできた相手（::1）を足して PHP に渡す。
+		# そのため、信頼するのは「つないでくる localhost」だけにする（0.0.0.0/0 のように広げない）。
+		# PHP の REMOTE_ADDR は、この設定に関わらず、つないできた相手（::1・127.0.0.1）になる（X-Forwarded-For の値にはならない）。
+		# 「どこまでが本当の利用者か」を決めるのは PHP 側（Laravel の config/trustedproxy.php。環境変数 TRUSTED_PROXIES。値は render.env.example を見る）。
+		#
+		# trusted_proxies_strict：Caddy のアクセスログの client_ip を、X-Forwarded-For の左端（利用者が自由に書ける値）ではなく、右から見て最初の信頼しない値にする。
+		# ログの client_ip を利用者の IP としては使わない（Render ではこの設定でも Render 内部の IP になる）。X-Forwarded-For は、ログの request.headers で見る
+		trusted_proxies static 127.0.0.1/32 ::1/128
+		trusted_proxies_strict
+	}
+}
+
+:{$PORT:10000} {
+	root * /var/www/public
+
+	# 圧縮
+	encode zstd gzip
+
+	# アップロードの上限（開発の nginx の client_max_body_size 16m と同じ。PHP の post_max_size も 16M）
+	request_body {
+		max_size 16MiB
+	}
+
+	# 基本的なセキュリティヘッダー（CSP は、Livewire・Alpine のインラインの式を使うため付けていない）。
+	# Strict-Transport-Security：Render は HTTP を HTTPS へ転送し、HTTPS でしかつながらない（*.onrender.com）。
+	# ブラウザは HTTPS で受け取った HSTS だけを覚えるので、付けても害がない（includeSubDomains は付けない。onrender.com 全体に影響させないため）
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "SAMEORIGIN"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		-Server
+	}
+
+	# アクセスログ（標準エラー出力。Render のログに出る）
+	log
+
+	# アップロード画像・商品画像など（/storage/...）。イメージに入れた storage/app/public から直接配信する
+	handle_path /storage/* {
+		root * /var/www/storage/app/public
+		header Cache-Control "public, max-age=3600"
+		file_server
+	}
+
+	handle {
+		# ドットで始まるファイルは見せない（証明書を扱わないので /.well-known の例外は要らない）
+		@dotfiles path /.*
+		respond @dotfiles 404
+
+		# Vite のビルド結果（ファイル名にハッシュが付く）は長く覚えさせてよい
+		@build path /build/*
+		header @build Cache-Control "public, max-age=31536000, immutable"
+
+		# X-Forwarded-Host・X-Forwarded-Port・X-Forwarded-Prefix は、利用者が自由に付けられる値。
+		# 信頼したプロキシからの値は Caddy がそのまま通すため、PHP に渡す前に消す（Laravel が URL の生成に使う前提のホスト名を偽られないように）。
+		# 外から見たホスト名は Host ヘッダーで足りる（Render のプロキシは元の Host のまま渡す）
+		request_header -X-Forwarded-Host
+		request_header -X-Forwarded-Port
+		request_header -X-Forwarded-Prefix
+
+		# PHP は同じコンテナの PHP-FPM（127.0.0.1:9000。外には開けない）へ（存在しないパスは index.php に回す）。それ以外は public/ の静的ファイル
+		php_fastcgi 127.0.0.1:9000
+		file_server
+	}
+}
