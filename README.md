@@ -4,7 +4,7 @@
 
 生産者の想いやこだわりを伝える商品ページと、高齢の生産者でも使いやすい管理画面を目標にしています。管理画面はスマートフォンでも使う想定のため、公開側・管理画面のすべてのページをスマートフォンの画面幅にも対応させています。
 
-公開しているデモはありません。手元の Docker で動かす手順は[環境構築](#環境構築)にあります。
+公開デモ：https://shioyafarm-demo.onrender.com （ログイン情報・注意は[公開デモ](#公開デモ)）。手元の Docker で動かす手順は[環境構築](#環境構築)にあります。
 
 ## 画面
 
@@ -22,6 +22,24 @@
 スマートフォンで、商品を選んでから代金引換で注文するまでの流れです。
 
 <img src="docs/images/readme/purchase-flow-sp.gif" alt="商品一覧から商品詳細、カート、購入ページで代金引換を選び、注文を確定してサンクスページが出るまでの流れ（スマートフォン）" width="260">
+
+## 公開デモ
+
+| | URL |
+|---|---|
+| ショップ | https://shioyafarm-demo.onrender.com |
+| 管理画面 | https://shioyafarm-demo.onrender.com/admin/login |
+
+| 種類 | メールアドレス | パスワード |
+|---|---|---|
+| 会員 | test@test.com | test1234 |
+| 会員（注文・予約の履歴あり） | demo01@example.com | demo1234 |
+| 管理者 | admin@admin.com | admin1234 |
+
+- 決済は Stripe のテストモードです。クレジットカードは `4242 4242 4242 4242`（有効期限は未来の日付、セキュリティコードは任意の3桁）で試せます。
+- 実在の氏名・住所・メールアドレスなどは入力しないでください。メールは送信されません（会員登録・パスワード再設定のメールも届きません）。デモでは管理者の二段階認証を無効にしています。
+- 無料のサービスで動かしているため、しばらくアクセスがないと停止し、次に開いたときの起動に1分ほどかかります。起動のたびにデータを初期化します。
+- 構成：Render の無料 Web サービス（PHP-FPM と Caddy を1コンテナにした Docker イメージ。[`docker/prod/Dockerfile`](docker/prod/Dockerfile) の target `render`）と、TiDB Cloud Starter（MySQL 互換）。設定の見本は [`docker/prod/render.env.example`](docker/prod/render.env.example) にあります。
 
 ## 主な機能
 
@@ -95,7 +113,7 @@ docker compose exec php php artisan storage:link   # 画像は storage/ から�
 
 画像は同梱していないため、そのままでは表示されません（[画像について](#画像について)）。
 
-公開デモ用に、本番向けの構成（[`compose.prod.yaml`](compose.prod.yaml)：Caddy による HTTPS・PHP-FPM・MySQL。メールは送らずログに出し、DB と画像は毎日 [`scripts/demo/reset.sh`](scripts/demo/reset.sh) で作り直す）も用意しています。使い方は `compose.prod.yaml` の先頭のコメントにあります。
+自分のサーバー（VPS）で公開する場合の構成として、本番向けの構成（[`compose.prod.yaml`](compose.prod.yaml)：Caddy による HTTPS・PHP-FPM・MySQL。メールは送らずログに出し、DB と画像は毎日 [`scripts/demo/reset.sh`](scripts/demo/reset.sh) で作り直す）も用意しています。使い方は `compose.prod.yaml` の先頭のコメントにあります。
 
 ## テスト・品質管理
 
