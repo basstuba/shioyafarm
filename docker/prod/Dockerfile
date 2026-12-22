@@ -95,7 +95,7 @@ CMD ["php-fpm"]
 
 # ---- Caddy（HTTPS・静的ファイル・PHP-FPM への中継） ----
 # 公式イメージのタグはビルド前に確かめて、必要なら固定し直す
-FROM caddy:2.10-alpine AS caddy
+FROM caddy:2.11-alpine AS caddy
 COPY docker/prod/Caddyfile /etc/caddy/Caddyfile
 # PHP のコードは app 側にあり、Caddy は public/（index.php・ビルド済みのアセット）だけを持つ
 COPY --from=assets /var/www/public /var/www/public
@@ -111,7 +111,7 @@ FROM scratch AS demo-assets
 # NET_BIND_SERVICE が無いため、exec が EPERM（Operation not permitted、終了コード126）になって起動できない。
 # Render では PORT=10000（1024 以上）で待ち受けるので、このケーパビリティは不要。
 # cat で別のファイルに書き出すと xattr は引き継がれない（パッケージを足さず、COPY 済みの層が重複して残ることもない）
-FROM caddy:2.10-alpine AS caddy-nocap
+FROM caddy:2.11-alpine AS caddy-nocap
 RUN cat /usr/bin/caddy > /caddy && chmod 755 /caddy
 
 # ---- Render 用の1コンテナ（PHP-FPM + Caddy。HTTPS は Render が終端する） ----
