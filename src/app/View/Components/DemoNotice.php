@@ -15,7 +15,7 @@ use Override;
 class DemoNotice extends Component
 {
     /** 案内の文言 */
-    public const string MESSAGE = 'ポートフォリオ用のデモサイトです。実在の氏名・住所・メールアドレスなどは入力しないでください。決済はテストモードで、メールは送信されません。データは毎日午前4時に初期化されます。';
+    public const string MESSAGE = 'ポートフォリオ用のデモサイトです。実在の氏名・住所・メールアドレスなどは入力しないでください。決済はテストモードで、メールは送信されません。データは定期的に初期化されます。';
 
     public function __construct(
         public string $variant = 'public',
