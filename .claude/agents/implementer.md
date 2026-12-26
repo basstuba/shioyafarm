@@ -56,7 +56,7 @@ effort: high
 
 ### 6. View を作る
 
-- 依頼文にFigmaのリンクがあれば、`figma:figma-design-to-code` スキルを読み込んでから、Figma MCPでデザイン情報とスクリーンショットを取得する。
+- デザインの値（寸法・色・フォントなど）は、依頼文に書かれたものを使う。実装に必要な値が依頼文になく、Figmaのリンクがあるときだけ、`figma:figma-design-to-code` スキルを読み込んでから、足りない分をFigma MCPで取得する（呼び出し回数に上限があるため）。
 - Figmaが出すコードはそのまま使わず、`.claude/rules/frontend.md` の規約に合わせて書き直す（色は `@theme` のトークンに置き換える、ReactはBladeにするなど）。
 - Bladeは `layouts/app`（管理画面は `layouts/admin/app`。認証画面・サンクスページは `layouts/auth`・`layouts/thanks`）を継承し、既存の部品（`resources/views/components/`）があれば使い、スタイルはTailwindのクラスで書く。ページごとのCSSファイルは作らない。SP向けのスタイルも必ず書く。
 
