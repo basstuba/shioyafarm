@@ -5,6 +5,8 @@ namespace Tests\Feature;
 use App\Http\Controllers\AdminHomeController;
 use App\Models\Admin;
 use App\Models\Material;
+use Dom\Element;
+use Dom\HTMLDocument;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Testing\TestResponse;
@@ -34,6 +36,30 @@ class AdminHomeTest extends TestCase
     private function homeHtml(): string
     {
         return $this->openHome()->assertOk()->getContent();
+    }
+
+    /**
+     * 本文（HTML）を DOM にする
+     */
+    private function homeDocument(): HTMLDocument
+    {
+        return HTMLDocument::createFromString($this->homeHtml(), LIBXML_NOERROR);
+    }
+
+    /**
+     * 要素の列の文字（前後の空白を除く）
+     *
+     * @param  iterable<Element>  $elements
+     * @return list<string>
+     */
+    private function texts(iterable $elements): array
+    {
+        $texts = [];
+        foreach ($elements as $element) {
+            $texts[] = trim($element->textContent);
+        }
+
+        return $texts;
     }
 
     /**
@@ -69,16 +95,60 @@ class AdminHomeTest extends TestCase
     }
 
     /**
-     * 「各種一覧」のリンクは注文・予約・会員・お問い合わせ・お知らせ・掲載商品・資材の順
+     * 「各種一覧」のリンクは注文・予約・お問い合わせ・掲載商品・資材・会員・お知らせの順
      */
     #[Test]
     public function 各種一覧のカードに7つのリンクが順に表示される(): void
     {
         $this->openHome()->assertSeeInOrder([
             '各種一覧',
-            '注文一覧', '予約一覧', '会員一覧', 'お問い合わせ一覧', 'お知らせ一覧', '掲載商品一覧', '資材一覧',
+            '注文一覧', '予約一覧', 'お問い合わせ一覧', '掲載商品一覧', '資材一覧', '会員一覧', 'お知らせ一覧',
             '作成・登録',
         ]);
+    }
+
+    /**
+     * 「各種一覧」は3つの小見出しで分類し、小見出しと ul は aria-labelledby で結び付く（id は重複しない）
+     */
+    #[Test]
+    public function 各種一覧のリンクは3つの小見出しの下に順に並ぶ(): void
+    {
+        $document = $this->homeDocument();
+        $nav = $document->querySelector('nav[aria-label="各種一覧"]');
+        $this->assertNotNull($nav);
+
+        $this->assertSame(['注文・お客様対応', '商品・資材', '会員・お知らせ'], $this->texts($nav->querySelectorAll('h3')));
+        $this->assertCount(3, $nav->querySelectorAll('ul'));
+
+        $sections = [];
+        foreach ($nav->querySelectorAll('h3') as $heading) {
+            $id = $heading->getAttribute('id');
+            $this->assertNotEmpty($id);
+            $this->assertCount(1, $document->querySelectorAll('[id="'.$id.'"]'), $id);
+            $list = $nav->querySelector('ul[aria-labelledby="'.$id.'"]');
+            $this->assertNotNull($list, $id);
+            $sections[trim($heading->textContent)] = $this->texts($list->querySelectorAll('a'));
+        }
+
+        $this->assertSame([
+            '注文・お客様対応' => ['注文一覧', '予約一覧', 'お問い合わせ一覧'],
+            '商品・資材' => ['掲載商品一覧', '資材一覧'],
+            '会員・お知らせ' => ['会員一覧', 'お知らせ一覧'],
+        ], $sections);
+    }
+
+    /**
+     * 「作成・登録」には小見出しを付けない
+     */
+    #[Test]
+    public function 作成登録のカードには小見出しがない(): void
+    {
+        $nav = $this->homeDocument()->querySelector('nav[aria-label="作成・登録"]');
+        $this->assertNotNull($nav);
+
+        $this->assertCount(0, $nav->querySelectorAll('h3'));
+        $this->assertCount(0, $nav->querySelectorAll('[aria-labelledby]'));
+        $this->assertSame(['お知らせ作成', '掲載商品登録'], $this->texts($nav->querySelectorAll('a')));
     }
 
     /**
@@ -94,6 +164,8 @@ class AdminHomeTest extends TestCase
 
         $html = $this->homeHtml();
 
+        // カードと同じ最大幅800px・左右の余白の枠で左揃え
+        $this->assertStringContainsString('<div class="mb-8 w-full max-w-[800px] px-4 lg:px-8 text-base text-danger" role="status">', $html);
         $this->assertMatchesRegularExpression('#<div class="[^"]*text-danger" role="status">\s*<p>残りわずかの資材が 2件 あります。</p>\s*<a [^>]*href="'.preg_quote(route('admin.materials.index'), '#').'">資材一覧を見る</a>#u', $html);
         // カードより上に出る
         $this->assertLessThan(mb_strpos($html, '各種一覧'), mb_strpos($html, '残りわずかの資材が'));
@@ -149,7 +221,7 @@ class AdminHomeTest extends TestCase
         ];
         foreach ($hrefs as $label => $path) {
             $this->assertMatchesRegularExpression(
-                '#<a [^>]*href="'.preg_quote(url($path), '#').'"[^>]*>'.preg_quote($label, '#').'</a>#u',
+                '#<a [^>]*href="'.preg_quote(url($path), '#').'"[^>]*>\s*<span>'.preg_quote($label, '#').'</span>#u',
                 $html,
                 "「{$label}」のリンクが {$path} を指していない"
             );
@@ -210,6 +282,9 @@ class AdminHomeTest extends TestCase
 
         $this->assertMatchesRegularExpression('#<h2 class="[^"]*text-accent-hover[^"]*">各種一覧</h2>#u', $html);
         $this->assertMatchesRegularExpression('#<h2 class="[^"]*text-primary-text[^"]*">作成・登録</h2>#u', $html);
+        // 対比：カード見出しは24pxの太字、小見出しは16pxの太字の濃いグレー
+        $this->assertSame(2, preg_match_all('#<h2 class="text-2xl font-bold [^"]*">#u', $html));
+        $this->assertSame(3, preg_match_all('#<h3 class="mb-1 text-base font-bold text-admin-head" #u', $html));
         $this->assertStringNotContainsString('[#', $html);
     }
 
@@ -221,7 +296,7 @@ class AdminHomeTest extends TestCase
     {
         $html = $this->homeHtml();
 
-        preg_match_all('#<li[^>]*>\s*<a class="([^"]*)" href="[^"]*">([^<]*)</a>#u', $html, $matches, PREG_SET_ORDER);
+        preg_match_all('#<li[^>]*>\s*<a class="([^"]*)" href="[^"]*">\s*<span>([^<]*)</span>#u', $html, $matches, PREG_SET_ORDER);
         $this->assertCount(9, $matches);
         foreach ($matches as $i => [, $class, $label]) {
             $decoration = $i < 7 ? 'decoration-accent-hover' : 'decoration-primary-text';
@@ -234,10 +309,10 @@ class AdminHomeTest extends TestCase
     }
 
     /**
-     * SP：ヘッダーは縦に2段、カードは上下に縦積み（PCも同じ。最大幅800px・高さは中身に合わせる）、リンクは18px・44px以上。リンクはSPで1列・mdで2列・lg以上で4列
+     * SP：ヘッダーは縦に2段、カードは上下に縦積み（PCも同じ。最大幅800px・高さは中身に合わせる）、リンクは18px・44px以上。分類は縦に積み、リンクはSPで縦1列・md以上で3列の枠に横並び
      */
     #[Test]
-    public function レイアウトはカードが上下に並びリンクが列数を変えるクラスを持つ(): void
+    public function レイアウトはカードも分類も縦に積まれリンクがmd以上で3列の枠に並ぶ(): void
     {
         $html = $this->homeHtml();
 
@@ -252,16 +327,50 @@ class AdminHomeTest extends TestCase
         $this->assertStringNotContainsString('lg:h-100', $html);
         $this->assertStringNotContainsString('lg:flex-row lg:justify-center', $html);
         $this->assertLessThan(mb_strpos($html, '作成・登録'), mb_strpos($html, '各種一覧'));
-        // リンクの並び：SPは縦1列、mdは2列、lg以上は4列（折り返し。最後の行が埋まらないときは中央）
-        $this->assertSame(2, substr_count($html, '<ul class="flex flex-col md:flex-row md:flex-wrap md:justify-center">'));
-        $this->assertSame(9, substr_count($html, '<li class="md:w-1/2 lg:w-1/4">'));
+        // 分類はSP・PCとも縦に積み、分類の間の細い線は md 以上でも出す（3つの分類と「作成・登録」の1つ）
+        $this->assertSame(2, substr_count($html, '<div class="flex flex-col divide-y divide-line">'));
+        $this->assertSame(4, substr_count($html, '<div class="py-4 first:pt-0 last:pb-0">'));
+        // md 以上で分類を横に並べたり、線や余白を消したりしない
+        $start = mb_strpos($html, '<main');
+        $main = mb_substr($html, $start, mb_strpos($html, '</main>') - $start);
+        $this->assertDoesNotMatchRegularExpression('#(?:md|lg):(?:divide-y-0|py-0|col-span-)#', $main);
+        // 全分類と「作成・登録」の ul は、同じ3列の枠（SPは縦1列）
+        $this->assertSame(4, substr_count($html, '<ul'));
+        $this->assertSame(4, substr_count($html, '<ul class="md:grid md:grid-cols-3 md:gap-x-6"'));
+        // 「＞」は md 以上で隠す
+        $this->assertSame(9, substr_count($html, '<svg class="size-5 shrink-0 text-admin-gray md:hidden"'));
         // リンク：SP・PCとも18px・高さ44px以上（PCだけ16pxにする指定はない）
         $this->assertStringNotContainsString('lg:leading-[19px]', $html);
         $this->assertStringNotContainsString('lg:min-h-0 lg:py-3.5', $html);
-        $this->assertSame(9, substr_count($html, 'min-h-11 items-center justify-center text-lg'));
+        $this->assertSame(9, substr_count($html, '<a class="flex min-h-11 items-center justify-between gap-2 text-lg'));
         // ヘッダーの2つの操作は高さ44px以上で、文字はSPが18px・lg以上が16px
         $this->assertStringContainsString('inline-flex min-h-11 items-center text-lg lg:text-base', $html);
         $this->assertStringContainsString('group flex min-h-11 cursor-pointer items-center gap-2.5 text-lg lg:text-base', $html);
+    }
+
+    /**
+     * 見出しとリンクは左揃え。「＞」は各リンクの右端のグレーの飾りで、md以上では出さない
+     */
+    #[Test]
+    public function 見出しとリンクは左揃えで山形のアイコンは_spだけに出る(): void
+    {
+        $main = $this->homeDocument()->querySelector('main > div');
+        $this->assertNotNull($main);
+
+        foreach ($main->querySelectorAll('h2, h3, ul, li, a') as $element) {
+            $this->assertDoesNotMatchRegularExpression('#(?:^|[\s:])(?:text-center|justify-center)(?:\s|$)#', $element->getAttribute('class') ?? '');
+        }
+
+        $links = $main->querySelectorAll('a');
+        $this->assertCount(9, $links);
+        foreach ($links as $link) {
+            $icon = $link->querySelector('span + svg:last-child');
+            $this->assertNotNull($icon);
+            $this->assertSame('true', $icon->getAttribute('aria-hidden'));
+            $classes = explode(' ', $icon->getAttribute('class') ?? '');
+            $this->assertContains('md:hidden', $classes);
+            $this->assertContains('text-admin-gray', $classes);
+        }
     }
 
     /**
