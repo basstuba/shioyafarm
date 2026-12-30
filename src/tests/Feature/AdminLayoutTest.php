@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Admin;
 use App\Support\AdminNav;
+use Dom\HTMLDocument;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\Concerns\AdminPurchaseTestHelpers;
@@ -46,11 +47,11 @@ class AdminLayoutTest extends TestCase
         $this->assertSame([
             '注文一覧' => url('/admin/purchase'),
             '予約一覧' => url('/admin/reservations'),
-            '会員一覧' => url('/admin/users'),
             'お問い合わせ一覧' => url('/admin/inquiries'),
-            'お知らせ一覧' => url('/admin/notices'),
             '掲載商品一覧' => url('/admin/items'),
             '資材一覧' => url('/admin/materials'),
+            '会員一覧' => url('/admin/users'),
+            'お知らせ一覧' => url('/admin/notices'),
             'お知らせ作成' => url('/admin/notices/create'),
             '掲載商品登録' => url('/admin/items/create'),
         ], $links);
@@ -60,6 +61,27 @@ class AdminLayoutTest extends TestCase
         $this->assertSame(route('admin.notices.create'), $links['お知らせ作成']);
         $this->assertSame(route('admin.users.index'), $links['会員一覧']);
         $this->assertSame(route('admin.inquiries.index'), $links['お問い合わせ一覧']);
+    }
+
+    /**
+     * AdminNav：「各種一覧」のリンクは3つの小見出し（section）に分かれ、「作成・登録」には小見出しがない
+     */
+    #[Test]
+    public function adminnavは各種一覧のリンクを小見出しごとにまとめる(): void
+    {
+        [$lists, $creates] = AdminNav::groups();
+        $labels = fn (array $links): array => array_map(
+            fn (array $section): array => [$section['title'], array_column($section['links'], 'label')],
+            AdminNav::sections($links),
+        );
+
+        $this->assertSame([
+            ['注文・お客様対応', ['注文一覧', '予約一覧', 'お問い合わせ一覧']],
+            ['商品・資材', ['掲載商品一覧', '資材一覧']],
+            ['会員・お知らせ', ['会員一覧', 'お知らせ一覧']],
+        ], $labels($lists['links']));
+        $this->assertSame([[null, ['お知らせ作成', '掲載商品登録']]], $labels($creates['links']));
+        $this->assertSame([], AdminNav::sections([]));
     }
 
     /**
@@ -103,11 +125,11 @@ class AdminLayoutTest extends TestCase
             'トップページ' => '/admin',
             '注文一覧' => '/admin/purchase',
             '予約一覧' => '/admin/reservations',
-            '会員一覧' => '/admin/users',
             'お問い合わせ一覧' => '/admin/inquiries',
-            'お知らせ一覧' => '/admin/notices',
             '掲載商品一覧' => '/admin/items',
             '資材一覧' => '/admin/materials',
+            '会員一覧' => '/admin/users',
+            'お知らせ一覧' => '/admin/notices',
             'お知らせ作成' => '/admin/notices/create',
             '掲載商品登録' => '/admin/items/create',
         ];
@@ -117,10 +139,62 @@ class AdminLayoutTest extends TestCase
             $this->assertMatchesRegularExpression('#<a [^>]*href="'.preg_quote(url($path), '#').'"[^>]*>'.preg_quote($label, '#').'</a>#u', $aside, $label);
         }
         $this->assertSame(10, preg_match_all('#<li>\s*<a #', $aside));
+        // 並び順
+        preg_match_all('#<a [^>]*>([^<]*)</a>#u', $aside, $matches);
+        $this->assertSame(array_keys($hrefs), $matches[1]);
+        // 小見出しはサイドメニューには出さない（分類名は ul の aria-label だけで、表示する文字にはしない）
+        $text = HTMLDocument::createFromString($html, LIBXML_NOERROR)->querySelector('aside')?->textContent;
+        $this->assertNotNull($text);
+        foreach (['注文・お客様対応', '商品・資材', '会員・お知らせ'] as $section) {
+            $this->assertStringNotContainsString($section, $text);
+        }
+        $this->assertStringNotContainsString('<h3', $aside);
+        $this->assertStringNotContainsString('aria-labelledby', $aside);
         $this->assertSame(1, preg_match_all('#aria-current="page"#', $aside));
         $this->assertMatchesRegularExpression('#class="[^"]*bg-admin-bar-end font-bold[^"]*" href="'.preg_quote(route('admin.purchase.index'), '#').'" aria-current="page">注文一覧</a>#u', $aside);
         // 見出しの順（各種一覧 → 作成・登録）と色
         $this->assertMatchesRegularExpression('#text-accent-hover">各種一覧</p>.*text-primary-text">作成・登録</p>#su', $aside);
+    }
+
+    /**
+     * サイドメニュー：「各種一覧」は分類ごとに ul を分けて aria-label に分類名を付け、分類の間の2か所だけに線を入れる
+     * （最初の分類の前・最後の分類の後・「作成・登録」には線がない）
+     */
+    #[Test]
+    public function サイドメニューは分類ごとに_ulを分け分類の間だけに線を入れる(): void
+    {
+        $document = HTMLDocument::createFromString($this->ordersHtml(), LIBXML_NOERROR);
+        $nav = $document->querySelector('aside nav[aria-label="管理画面のページ"]');
+        $this->assertNotNull($nav);
+
+        // トップページ → 各種一覧の見出し → 分類・線・分類・線・分類 → 作成・登録の見出し → リンク
+        $tags = [];
+        for ($child = $nav->firstElementChild; $child !== null; $child = $child->nextElementSibling) {
+            $tags[] = $child->localName;
+        }
+        $this->assertSame(['ul', 'p', 'ul', 'hr', 'ul', 'hr', 'ul', 'p', 'ul'], $tags);
+
+        $lists = [];
+        foreach ($nav->querySelectorAll('ul') as $list) {
+            $labels = [];
+            foreach ($list->querySelectorAll('a') as $link) {
+                $labels[] = trim($link->textContent);
+            }
+            $lists[] = [$list->getAttribute('aria-label'), $labels];
+        }
+        $this->assertSame([
+            [null, ['トップページ']],
+            ['注文・お客様対応', ['注文一覧', '予約一覧', 'お問い合わせ一覧']],
+            ['商品・資材', ['掲載商品一覧', '資材一覧']],
+            ['会員・お知らせ', ['会員一覧', 'お知らせ一覧']],
+            [null, ['お知らせ作成', '掲載商品登録']],
+        ], $lists);
+
+        // 線は飾り（読み上げない）で、リンクの文字の左端（pl-5）に合わせて始め、上下は8px
+        foreach ($nav->querySelectorAll('hr') as $line) {
+            $this->assertSame('true', $line->getAttribute('aria-hidden'));
+            $this->assertSame('my-2 ml-5 border-line', $line->getAttribute('class'));
+        }
     }
 
     /**

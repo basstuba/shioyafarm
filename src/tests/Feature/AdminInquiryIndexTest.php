@@ -168,7 +168,8 @@ class AdminInquiryIndexTest extends TestCase
     {
         $this->loginAsAdmin();
 
-        $this->get(route('admin.home'))->assertOk()->assertSee('href="'.route('admin.inquiries.index').'">お問い合わせ一覧</a>', false);
+        $html = $this->get(route('admin.home'))->assertOk()->getContent();
+        $this->assertMatchesRegularExpression('#<a [^>]*href="'.preg_quote(route('admin.inquiries.index'), '#').'">\s*<span>お問い合わせ一覧</span>#u', $html);
     }
 
     /**

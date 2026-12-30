@@ -147,7 +147,8 @@ class AdminUserIndexTest extends TestCase
     {
         $this->loginAsAdmin();
 
-        $this->get(route('admin.home'))->assertOk()->assertSee('href="'.route('admin.users.index').'">会員一覧</a>', false);
+        $html = $this->get(route('admin.home'))->assertOk()->getContent();
+        $this->assertMatchesRegularExpression('#<a [^>]*href="'.preg_quote(route('admin.users.index'), '#').'">\s*<span>会員一覧</span>#u', $html);
     }
 
     /**

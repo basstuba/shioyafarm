@@ -522,9 +522,9 @@ class AdminNoticeIndexTest extends TestCase
     {
         $this->loginAsAdmin();
 
-        $this->get(route('admin.home'))->assertOk()
-            ->assertSee('href="'.route('admin.notices.index').'">お知らせ一覧</a>', false)
-            ->assertSee('href="'.route('admin.notices.create').'">お知らせ作成</a>', false);
+        $html = $this->get(route('admin.home'))->assertOk()->getContent();
+        $this->assertMatchesRegularExpression('#<a [^>]*href="'.preg_quote(route('admin.notices.index'), '#').'">\s*<span>お知らせ一覧</span>#u', $html);
+        $this->assertMatchesRegularExpression('#<a [^>]*href="'.preg_quote(route('admin.notices.create'), '#').'">\s*<span>お知らせ作成</span>#u', $html);
     }
 
     /**

@@ -3,6 +3,7 @@
     - PC（lg以上）：幅200pxで開く。「メニューを閉じる」で幅56pxの帯に畳み、帯のボタン（縦書きの「メニュー」）で開く。地 admin-bar・右に1pxの線
     - SP（lg未満）：ヘッダーの「メニュー」ボタン（spOpen）で本文の上に開閉する。初期状態は閉じている。PCの状態（open）は使わない
     リンクは App\Support\AdminNav。表示中のページは太字と灰色の地。ホバー・フォーカスの下線は管理画面トップのカードのリンクと同じ太さ・距離（underline-thick）で、色は AdminNav の linkClass。
+    グループの中は AdminNav の section（分類）ごとに ul を分け、分類の間に余白と細い線を入れる。分類名は文字では出さず、ul の aria-label にする（線は飾りなので aria-hidden）。
     開閉のクラスは Alpine の :class で切り替える。サーバーが出す class は初期状態（PCは開、SPは閉）と同じにしてあり、Alpine が起動するまで aside ごと隠す（x-cloak。保存された状態と違う見た目が一瞬出ないようにする）。
     開閉のアニメーション（約200ms。prefers-reduced-motion のときは動かさない＝motion-safe:）：
     - transition のクラスは、Alpine の起動が終わってから（body の ready が true になってから）付ける。再読み込み・ページ移動では動かさない
@@ -36,14 +37,19 @@
                     </ul>
                     @foreach ($groups as $group)
                         <p class="mt-4 text-base lg:text-sm {{ $group['titleClass'] }}">{{ $group['title'] }}</p>
-                        <ul>
-                            @foreach ($group['links'] as $link)
-                                @php($current = \App\Support\AdminNav::isCurrent($link))
-                                <li>
-                                    <a @class([$linkClass, $group['linkClass'], 'pl-5', 'bg-admin-bar-end font-bold' => $current]) href="{{ $link['url'] }}"{!! $current ? ' aria-current="page"' : '' !!}>{{ $link['label'] }}</a>
-                                </li>
-                            @endforeach
-                        </ul>
+                        @foreach (\App\Support\AdminNav::sections($group['links']) as $section)
+                            @if (! $loop->first)
+                                <hr class="my-2 ml-5 border-line" aria-hidden="true">
+                            @endif
+                            <ul @if ($section['title'] !== null) aria-label="{{ $section['title'] }}" @endif>
+                                @foreach ($section['links'] as $link)
+                                    @php($current = \App\Support\AdminNav::isCurrent($link))
+                                    <li>
+                                        <a @class([$linkClass, $group['linkClass'], 'pl-5', 'bg-admin-bar-end font-bold' => $current]) href="{{ $link['url'] }}"{!! $current ? ' aria-current="page"' : '' !!}>{{ $link['label'] }}</a>
+                                    </li>
+                                @endforeach
+                            </ul>
+                        @endforeach
                     @endforeach
                 </nav>
             </div>
